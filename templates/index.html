@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Recruiter Email Finder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="#0A66C2">
+                    <path d="M20.5 2h-17A1.5 1.5 0 002 3.5v17A1.5 1.5 0 003.5 22h17a1.5 1.5 0 001.5-1.5v-17A1.5 1.5 0 0020.5 2zM8 19H5v-9h3zM6.5 8.25A1.75 1.75 0 118.3 6.5a1.78 1.78 0 01-1.8 1.75zM19 19h-3v-4.74c0-1.42-.6-1.93-1.38-1.93A1.74 1.74 0 0013 14.19a.66.66 0 000 .14V19h-3v-9h3v1.76h.03a3.12 3.12 0 012.7-1.4c1.55 0 3.36.86 3.36 3.66z"/>
+                </svg>
+                <h1>Recruiter Email Finder</h1>
+            </div>
+            <p class="subtitle">Automatically search recruiters, export Excel, and send personalized emails</p>
+        </header>
+
+        <main>
+            <section class="card">
+                <h2>LinkedIn Login</h2>
+                <div class="info-box">
+                    <strong>Recommended:</strong> LinkedIn blocks automated login (2FA/CAPTCHA).
+                    Open a <strong>new terminal</strong> and run:
+                    <code>python login_manual.py</code>
+                    Then come back here and click <strong>Check Session</strong>.
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="linkedin_email">LinkedIn Email <span class="optional">(optional)</span></label>
+                        <input type="email" id="linkedin_email" placeholder="your@email.com">
+                    </div>
+                    <div class="field">
+                        <label for="linkedin_password">LinkedIn Password <span class="optional">(optional)</span></label>
+                        <input type="password" id="linkedin_password" placeholder="••••••••">
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button type="button" id="sessionBtn" class="btn btn-primary">Check Session</button>
+                    <button type="button" id="loginBtn" class="btn btn-secondary">Try Auto Login</button>
+                </div>
+                <p id="loginStatus" class="status-text">Checking session...</p>
+            </section>
+
+            <section class="card">
+                <h2>Search Filters</h2>
+                <p class="hint-text">Update filters below — automation runs automatically when session is active.</p>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="job_title">Job Title / Role</label>
+                        <input type="text" id="job_title" placeholder="e.g. AI Developer, Python Engineer">
+                    </div>
+                    <div class="field">
+                        <label for="industry">Industry</label>
+                        <input type="text" id="industry" placeholder="e.g. Technology, Finance">
+                    </div>
+                    <div class="field">
+                        <label for="location">Location</label>
+                        <input type="text" id="location" placeholder="e.g. Hyderabad, Remote">
+                    </div>
+                    <div class="field">
+                        <label for="max_results">Max Recruiters</label>
+                        <input type="number" id="max_results" value="25" min="5" max="100">
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Posted Within</label>
+                    <div class="time-filters" id="timeFilters">
+                        <button type="button" class="time-btn" data-period="1h">Past 1 Hour</button>
+                        <button type="button" class="time-btn active" data-period="24h">Past 24 Hours</button>
+                        <button type="button" class="time-btn" data-period="1d">Past 1 Day</button>
+                        <button type="button" class="time-btn" data-period="1w">Past 1 Week</button>
+                        <button type="button" class="time-btn" data-period="1m">Past 1 Month</button>
+                    </div>
+                </div>
+                <button type="button" id="searchBtn" class="btn btn-primary">
+                    <span class="btn-text">Run Full Automation Now</span>
+                </button>
+                <p id="autoRunStatus" class="status-text"></p>
+            </section>
+
+            <section id="progressSection" class="card hidden">
+                <h2>Progress</h2>
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+                <p id="progressMessage" class="progress-message">Starting...</p>
+            </section>
+
+            <section id="resultsSection" class="card hidden">
+                <div class="results-header">
+                    <h2>Results</h2>
+                    <div class="btn-row">
+                        <button type="button" id="downloadBtn" class="btn btn-success">
+                            Download Daily Excel
+                        </button>
+                        <button type="button" id="downloadMasterBtn" class="btn btn-secondary">
+                            Download Master_Recruiters.xlsx
+                        </button>
+                    </div>
+                </div>
+                <p id="resultsSummary" class="results-summary"></p>
+                <div class="table-wrapper">
+                    <table id="resultsTable">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Title</th>
+                                <th>Company</th>
+                                <th>Email</th>
+                                <th>Confidence</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="emailSection" class="card hidden">
+                <h2>Email Settings</h2>
+                <div class="info-box">
+                    Emails are sent <strong>automatically</strong> after search using your <code>.env</code> resume and cold-email template.
+                    Use <strong>Send</strong> on a row to resend manually if needed.
+                </div>
+                <p id="envStatus" class="status-text"></p>
+
+                <div class="field">
+                    <label>Resume (from .env RESUME_PATH)</label>
+                    <p id="resumeStatus" class="status-text">Checking resume...</p>
+                </div>
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="my_name">Your Full Name <span class="optional">(.env)</span></label>
+                        <input type="text" id="my_name" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="sender_email">Your Gmail <span class="optional">(.env)</span></label>
+                        <input type="email" id="sender_email" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="my_phone">Phone <span class="optional">(.env)</span></label>
+                        <input type="text" id="my_phone" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="my_linkedin">LinkedIn Profile <span class="optional">(.env)</span></label>
+                        <input type="url" id="my_linkedin" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="email_job_title">Role <span class="optional">(.env ROLE)</span></label>
+                        <input type="text" id="email_job_title" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="sender_password">Gmail App Password <span class="optional">(from .env)</span></label>
+                        <input type="password" id="sender_password" placeholder="Loaded from .env" readonly>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="subject_template">Email Subject</label>
+                    <input type="text" id="subject_template" placeholder="Loading default...">
+                </div>
+
+                <div class="field">
+                    <label for="body_template">Email Body</label>
+                    <textarea id="body_template" rows="10" placeholder="Loading default..."></textarea>
+                    <p class="hint-text">Default uses professional cold-email prompt. Edit body to override. Placeholders: [RECRUITER_NAME], [COMPANY_NAME], {name}, {company}</p>
+                </div>
+
+                <p id="emailProgressMessage" class="status-text"></p>
+            </section>
+        </main>
+
+        <footer>
+            <p>Use responsibly. Respect LinkedIn Terms of Service. Set <code>HUNTER_API_KEY</code> env var for better email accuracy.</p>
+        </footer>
+    </div>
+
+    <script>
+        let currentJobId = null;
+        let pollInterval = null;
+        let autoRunTimer = null;
+        let sessionActive = false;
+        let selectedTimePeriod = '24h';
+        const sessionBtn = document.getElementById('sessionBtn');
+        const loginBtn = document.getElementById('loginBtn');
+        const searchBtn = document.getElementById('searchBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const downloadMasterBtn = document.getElementById('downloadMasterBtn');
+        const loginStatus = document.getElementById('loginStatus');
+        const progressSection = document.getElementById('progressSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const progressFill = document.getElementById('progressFill');
+        const progressMessage = document.getElementById('progressMessage');
+        const resultsSummary = document.getElementById('resultsSummary');
+        const resultsTable = document.getElementById('resultsTable').querySelector('tbody');
+        const emailSection = document.getElementById('emailSection');
+        const resumeStatus = document.getElementById('resumeStatus');
+        const emailProgressMessage = document.getElementById('emailProgressMessage');
+        const envStatus = document.getElementById('envStatus');
+        const autoRunStatus = document.getElementById('autoRunStatus');
+        const filterInputs = ['job_title', 'industry', 'location', 'max_results'];
+
+        async function checkSession() {
+            sessionBtn.disabled = true;
+            loginBtn.disabled = true;
+            loginStatus.textContent = 'Checking session...';
+            loginStatus.className = 'status-text';
+
+            try {
+                const res = await fetch('/api/session-status');
+                const data = await res.json();
+                loginStatus.textContent = data.message;
+                loginStatus.className = data.logged_in ? 'status-text success' : 'status-text error';
+                sessionActive = data.logged_in;
+                if (sessionActive) scheduleAutoRun();
+            } catch (err) {
+                loginStatus.textContent = 'Connection error';
+                loginStatus.className = 'status-text error';
+                sessionActive = false;
+            }
+            sessionBtn.disabled = false;
+            loginBtn.disabled = false;
+        }
+
+        sessionBtn.addEventListener('click', checkSession);
+
+        loginBtn.addEventListener('click', async () => {
+            loginBtn.disabled = true;
+            sessionBtn.disabled = true;
+            loginStatus.textContent = 'Trying automated login...';
+            loginStatus.className = 'status-text';
+
+            try {
+                const res = await fetch('/api/login-check', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        linkedin_email: document.getElementById('linkedin_email').value,
+                        linkedin_password: document.getElementById('linkedin_password').value,
+                    }),
+                });
+                const data = await res.json();
+                loginStatus.textContent = data.message;
+                loginStatus.className = data.logged_in ? 'status-text success' : 'status-text error';
+            } catch (err) {
+                loginStatus.textContent = 'Connection error';
+                loginStatus.className = 'status-text error';
+            }
+            loginBtn.disabled = false;
+            sessionBtn.disabled = false;
+        });
+
+        document.querySelectorAll('.time-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedTimePeriod = btn.dataset.period;
+                scheduleAutoRun();
+            });
+        });
+
+        filterInputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', scheduleAutoRun);
+        });
+
+        function getSearchPayload() {
+            return {
+                linkedin_email: document.getElementById('linkedin_email').value,
+                linkedin_password: document.getElementById('linkedin_password').value,
+                job_title: document.getElementById('job_title').value,
+                industry: document.getElementById('industry').value,
+                location: document.getElementById('location').value,
+                max_results: parseInt(document.getElementById('max_results').value, 10),
+                time_period: selectedTimePeriod,
+                auto_send_emails: true,
+                body_template: document.getElementById('body_template').value.trim(),
+                subject_template: document.getElementById('subject_template').value.trim(),
+            };
+        }
+
+        function scheduleAutoRun() {
+            if (!sessionActive || searchBtn.disabled) return;
+            clearTimeout(autoRunTimer);
+            autoRunStatus.textContent = 'Filters updated — auto-run in 3 seconds...';
+            autoRunStatus.className = 'status-text';
+            autoRunTimer = setTimeout(() => startAutomation(true), 3000);
+        }
+
+        async function startAutomation(isAuto = false) {
+            if (searchBtn.disabled) return;
+            clearTimeout(autoRunTimer);
+
+            searchBtn.disabled = true;
+            progressSection.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+            progressFill.style.width = '0%';
+            progressMessage.textContent = isAuto ? 'Auto-starting full pipeline...' : 'Starting...';
+            autoRunStatus.textContent = isAuto ? 'Running automatic pipeline...' : '';
+
+            try {
+                const res = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getSearchPayload()),
+                });
+                const data = await res.json();
+                currentJobId = data.job_id;
+                pollInterval = setInterval(pollStatus, 2000);
+            } catch (err) {
+                progressMessage.textContent = 'Failed to start';
+                searchBtn.disabled = false;
+            }
+        }
+
+        checkSession();
+        loadEnvConfig();
+
+        async function loadEnvConfig() {
+            try {
+                const res = await fetch('/api/email-defaults');
+                const data = await res.json();
+
+                document.getElementById('subject_template').value = data.subject_template || '';
+                document.getElementById('body_template').value = data.body_template || '';
+                document.getElementById('sender_email').value = data.sender_email || '';
+                document.getElementById('my_name').value = data.my_name || '';
+                document.getElementById('my_phone').value = data.sender_phone || '';
+                document.getElementById('my_linkedin').value = data.linkedin_profile || '';
+                document.getElementById('email_job_title').value = data.job_title || data.role || '';
+                document.getElementById('job_title').value = data.role || '';
+
+                if (data.has_env_password) {
+                    document.getElementById('sender_password').value = '********';
+                }
+                if (data.resume_ready) {
+                    resumeStatus.textContent = `Resume ready: ${data.resume_filename}`;
+                    resumeStatus.className = 'status-text success';
+                } else {
+                    resumeStatus.textContent = `Resume missing — check RESUME_PATH in .env`;
+                    resumeStatus.className = 'status-text error';
+                }
+
+                if (data.env_loaded) {
+                    envStatus.textContent = '.env loaded — sender details ready';
+                    envStatus.className = 'status-text success';
+                } else {
+                    envStatus.textContent = 'Incomplete .env — check SENDER_EMAIL, SENDER_NAME, GOOGLE_PASSWORD';
+                    envStatus.className = 'status-text error';
+                }
+            } catch (err) {
+                envStatus.textContent = 'Could not load .env config';
+                envStatus.className = 'status-text error';
+            }
+        }
+
+        function getEmailPayload() {
+            const body = document.getElementById('body_template').value.trim();
+            const subject = document.getElementById('subject_template').value.trim();
+            return {
+                search_job_id: currentJobId,
+                job_title: document.getElementById('email_job_title').value
+                    || document.getElementById('job_title').value,
+                subject_template: subject,
+                body_template: body,
+            };
+        }
+
+        async function sendToRecruiter(index, btn, statusEl) {
+            if (!currentJobId) return;
+
+            btn.disabled = true;
+            statusEl.textContent = 'Sending...';
+            statusEl.className = 'send-status sending';
+
+            try {
+                const res = await fetch('/api/send-email-one', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...getEmailPayload(), recruiter_index: index }),
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    statusEl.textContent = 'Sent';
+                    statusEl.className = 'send-status sent';
+                    btn.textContent = 'Sent';
+                    emailProgressMessage.textContent = data.message;
+                    emailProgressMessage.className = 'status-text success';
+                } else if (data.already_sent) {
+                    statusEl.textContent = 'Already sent';
+                    statusEl.className = 'send-status already-sent';
+                    btn.remove();
+                    emailProgressMessage.textContent = data.message;
+                    emailProgressMessage.className = 'status-text';
+                } else {
+                    statusEl.textContent = 'Failed';
+                    statusEl.className = 'send-status failed';
+                    btn.disabled = false;
+                    emailProgressMessage.textContent = data.error || data.message || 'Send failed';
+                    emailProgressMessage.className = 'status-text error';
+                }
+            } catch (err) {
+                statusEl.textContent = 'Error';
+                statusEl.className = 'send-status failed';
+                btn.disabled = false;
+                emailProgressMessage.textContent = 'Connection error';
+                emailProgressMessage.className = 'status-text error';
+            }
+        }
+
+        searchBtn.addEventListener('click', () => startAutomation(false));
+
+        downloadBtn.addEventListener('click', () => {
+            if (currentJobId) {
+                window.location.href = `/api/download/${currentJobId}`;
+            }
+        });
+
+        downloadMasterBtn.addEventListener('click', () => {
+            window.location.href = '/api/master/download';
+        });
+
+        async function pollStatus() {
+            if (!currentJobId) return;
+
+            try {
+                const res = await fetch(`/api/status/${currentJobId}`);
+                if (res.status === 404) {
+                    clearInterval(pollInterval);
+                    searchBtn.disabled = false;
+                    const msg = 'Search job not found. The server may have restarted — please run search again.';
+                    progressMessage.textContent = msg;
+                    progressMessage.classList.add('error');
+                    autoRunStatus.textContent = msg;
+                    autoRunStatus.className = 'status-text error';
+                    return;
+                }
+                const data = await res.json();
+
+                progressMessage.textContent = data.message;
+
+                if (data.progress && data.progress.total > 0) {
+                    const pct = (data.progress.current / data.progress.total) * 100;
+                    progressFill.style.width = `${pct}%`;
+                }
+
+                if (data.status === 'completed') {
+                    clearInterval(pollInterval);
+                    searchBtn.disabled = false;
+                    progressFill.style.width = '100%';
+                    autoRunStatus.textContent = data.message;
+                    autoRunStatus.className = 'status-text success';
+                    window.lastMasterStats = data.master_stats || null;
+                    await loadResults();
+                } else if (data.status === 'error') {
+                    clearInterval(pollInterval);
+                    searchBtn.disabled = false;
+                    progressMessage.textContent = data.message;
+                    progressMessage.classList.add('error');
+                    autoRunStatus.textContent = data.message;
+                    autoRunStatus.className = 'status-text error';
+                }
+            } catch (err) {
+                clearInterval(pollInterval);
+                searchBtn.disabled = false;
+            }
+        }
+
+        async function loadResults() {
+            const res = await fetch(`/api/preview/${currentJobId}`);
+            const data = await res.json();
+
+            resultsSection.classList.remove('hidden');
+            emailSection.classList.remove('hidden');
+            const withEmail = data.recruiters.filter(r => r.email).length;
+            const sent = Object.values(data.sent_emails || {}).filter(s => s === 'sent').length;
+            let summary = `Found ${data.recruiters.length} recruiters (${withEmail} with emails) — ${sent} emails sent`;
+            if (window.lastMasterStats) {
+                summary += ` — Master file: +${window.lastMasterStats.added} new (${window.lastMasterStats.total_in_master} total)`;
+            }
+            resultsSummary.textContent = summary;
+            if (!document.getElementById('email_job_title').value) {
+                document.getElementById('email_job_title').value =
+                    document.getElementById('job_title').value || '';
+            }
+
+            const sentEmails = data.sent_emails || {};
+            resultsTable.innerHTML = '';
+            data.recruiters.forEach((r, index) => {
+                const tr = document.createElement('tr');
+                const emailKey = (r.email || '').toLowerCase();
+                const sentStatus = sentEmails[emailKey];
+                let actionCell = '<span class="no-email">No email</span>';
+
+                if (r.email) {
+                    if (sentStatus === 'sent') {
+                        actionCell = '<span class="send-status sent">Sent</span>';
+                    } else if (sentStatus === 'already_sent') {
+                        actionCell = '<span class="send-status already-sent">Already sent</span>';
+                    } else {
+                        actionCell = `
+                            <button type="button" class="btn btn-send">Send</button>
+                            <span class="send-status"></span>
+                        `;
+                    }
+                }
+
+                tr.innerHTML = `
+                    <td>${escapeHtml(r.name)}</td>
+                    <td>${escapeHtml(r.title)}</td>
+                    <td>${escapeHtml(r.company)}</td>
+                    <td class="${r.email ? 'has-email' : 'no-email'}">${escapeHtml(r.email || 'Not found')}</td>
+                    <td><span class="badge badge-${r.confidence}">${escapeHtml(r.confidence)}</span></td>
+                    <td class="action-cell">${actionCell}</td>
+                `;
+
+                const btn = tr.querySelector('.btn-send');
+                const statusEl = tr.querySelector('.send-status');
+                if (btn && statusEl) {
+                    btn.addEventListener('click', () => sendToRecruiter(index, btn, statusEl));
+                }
+                resultsTable.appendChild(tr);
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
